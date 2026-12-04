@@ -1,0 +1,14 @@
+SDK_Family,Alerts,Apps,Dominant_CWEs
+Google Firebase (com.google.firebase.*),158,79,328 (100%)
+Google Play / Core (com.google.*),120,73,328 (100%)
+Meta / Facebook (com.facebook.*),50,29,328 (100%)
+Square / Airbnb / Microsoft utilities,42,19,328 (100%)
+Payment mini-program & cloud SDKs,36,2,"328 (23), 329 (11), 327 (2)"
+Apache HTTP / NTLM forks,34,5,"327 (27), 328 (7)"
+Mastercard EMV (com.mastercard.*),23,3,"327 (14), 329 (8), 328 (1)"
+Apache Commons Codec,13,13,"328 (8), 330 (5)"
+BouncyCastle (org.bouncycastle.*),9,3,"329 (6), 328 (3)"
+Embedded Vendor-A (com.<vendor-a>.*),8,1,"327 (5), 329 (2), 328 (1)"
+Regional Telecom VAS-SDK-1,8,3,"798 (3), 329 (3), 328 (2)"
+Regional Payment PaySDK-1,5,4,330 (5)
+Other Global & Regional SDKs,87,38,"328 (63), 798 (10), etc."

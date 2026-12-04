@@ -1,0 +1,174 @@
+rules:
+  - id: android-cwe-327-broken-cipher
+    languages: [java]
+    severity: ERROR
+    message: "[CWE-327] Broken or risky symmetric cipher specification detected."
+    metadata:
+      cwe: "CWE-327"
+    patterns:
+      - pattern: javax.crypto.Cipher.getInstance($TRANSFORMATION, ...)
+      - metavariable-regex:
+          metavariable: $TRANSFORMATION
+          regex: (?i)^"(AES/ECB.*|AES|DES/.*|DES|DESede.*|RC2.*|RC4.*|ARCFOUR.*|Blowfish.*)"$
+
+  - id: android-cwe-798-hardcoded-key
+    languages: [java]
+    severity: ERROR
+    message: "[CWE-798 / CWE-321] Hardcoded or constant cryptographic secret key material passed to SecretKeySpec or PBEKeySpec."
+    metadata:
+      cwe: "CWE-798"
+      cwe_specific: "CWE-321"
+    pattern-either:
+      - pattern: new javax.crypto.spec.SecretKeySpec("...".getBytes(...), ...)
+      - pattern: new javax.crypto.spec.SecretKeySpec(android.util.Base64.decode("...", ...), ...)
+      - pattern: new javax.crypto.spec.SecretKeySpec(java.util.Base64.getDecoder().decode("..."), ...)
+      - pattern: new javax.crypto.spec.SecretKeySpec(new byte[] { ... }, ...)
+      - pattern: new javax.crypto.spec.SecretKeySpec(new byte[$SIZE], ...)
+      - pattern: new javax.crypto.spec.PBEKeySpec("...".toCharArray(), ...)
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($KEY.getBytes(...), ...)
+          - pattern-inside: |
+              class $CLASS {
+                ...
+                String $KEY = "...";
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($KEY.getBytes(...), ...)
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+                String $KEY = "...";
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($B, ...)
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+                byte[] $B = "...".getBytes(...);
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($B, ...)
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+                byte[] $B = new byte[] { ... };
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.SecretKeySpec($B, ...)
+          - pattern-inside: |
+              class $CLASS {
+                ...
+                byte[] $B = new byte[] { ... };
+                ...
+              }
+
+  - id: android-cwe-329-static-iv
+    languages: [java]
+    severity: ERROR
+    message: "[CWE-329 / CWE-1204] Static, hardcoded, or zero-allocated Initialization Vector / Nonce detected."
+    metadata:
+      cwe: "CWE-329"
+      cwe_specific: "CWE-1204"
+    pattern-either:
+      - pattern: new javax.crypto.spec.IvParameterSpec("...".getBytes(...))
+      - pattern: new javax.crypto.spec.IvParameterSpec(android.util.Base64.decode("...", ...))
+      - pattern: new javax.crypto.spec.IvParameterSpec(java.util.Base64.getDecoder().decode("..."))
+      - pattern: new javax.crypto.spec.IvParameterSpec(new byte[] { ... })
+      - pattern: new javax.crypto.spec.GCMParameterSpec($LEN, "...".getBytes(...))
+      - pattern: new javax.crypto.spec.GCMParameterSpec($LEN, new byte[] { ... })
+      - patterns:
+          - pattern: new javax.crypto.spec.IvParameterSpec($IV.getBytes(...))
+          - pattern-inside: |
+              class $CLASS {
+                ...
+                String $IV = "...";
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.IvParameterSpec($IV.getBytes(...))
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+                String $IV = "...";
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.IvParameterSpec($B)
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+                byte[] $B = "...".getBytes(...);
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.IvParameterSpec(new byte[$SIZE])
+          - pattern-not-inside: |
+              $RET $METHOD(...) {
+                ...
+                $RNG.nextBytes(...);
+                ...
+              }
+          - pattern-not-inside: |
+              $RET $METHOD(...) {
+                ...
+                System.arraycopy(...);
+                ...
+              }
+          - pattern-not-inside: |
+              $RET $METHOD(...) {
+                ...
+                java.util.Arrays.copyOfRange(...);
+                ...
+              }
+      - patterns:
+          - pattern: new javax.crypto.spec.GCMParameterSpec($LEN, new byte[$SIZE])
+          - pattern-not-inside: |
+              $RET $METHOD(...) {
+                ...
+                $RNG.nextBytes(...);
+                ...
+              }
+
+  - id: android-cwe-328-weak-hash
+    languages: [java]
+    severity: WARNING
+    message: "[CWE-328] Weak cryptographic hash algorithm (MD2, MD5, or SHA-1) detected."
+    metadata:
+      cwe: "CWE-328"
+    patterns:
+      - pattern: java.security.MessageDigest.getInstance($ALGO, ...)
+      - metavariable-regex:
+          metavariable: $ALGO
+          regex: (?i)^"(MD2|MD5|SHA-1|SHA1|SHA)"$
+
+  - id: android-cwe-330-insecure-random
+    languages: [java]
+    severity: WARNING
+    message: "[CWE-330] Insecure PRNG (java.util.Random) or static SecureRandom seed in security context."
+    metadata:
+      cwe: "CWE-330"
+    pattern-either:
+      - pattern: new java.security.SecureRandom("...".getBytes(...))
+      - pattern: new java.security.SecureRandom(new byte[] { ... })
+      - patterns:
+          - pattern: new java.util.Random(...)
+          - pattern-inside: |
+              class $CLASS {
+                ...
+              }
+          - metavariable-regex:
+              metavariable: $CLASS
+              regex: (?i).*(crypto|cipher|encrypt|decrypt|security|keystore|auth|token|otp|vault|password|passwd|credential|digest|signer).*
+      - patterns:
+          - pattern: new java.util.Random(...)
+          - pattern-inside: |
+              $RET $METHOD(...) {
+                ...
+              }
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: (?i).*(crypto|cipher|encrypt|decrypt|secret|auth|token|otp|password|passwd|nonce|salt|generatekey|genkey|sign).*

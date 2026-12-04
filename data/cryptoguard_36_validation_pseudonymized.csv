@@ -1,0 +1,8 @@
+Metric,Semgrep,CryptoGuard,Notes
+Native_APKs_Attempted,66,66,All 66 Native Java/Kotlin APKs
+Native_APKs_Completed,66,36,"30 CG failures: 16 Soot typing crashes, 6 class-loading, 8 >20-min timeouts"
+Confirmed_Domestic_Sites_In_CG_Completed,25,17,"17/25 (68.0%) same-CWE+algo across 14 (APK,.class,CWE) units (11 single-site + 3 two-site D3 classes with 2 CG R1 alerts each); 8 CWE-329 IV misses have co-located CWE-327/798"
+Protocol_Legacy_Sites_In_CG_Completed,19,19,100.0% same-CWE overlap
+Unkeyed_Checksums_In_CG_Completed,21,21,100.0% same-CWE overlap
+CG_Only_Interprocedural_CWE798_Keys,0,6,Kept separate from 40-site/12-app primary count; includes 1 newly flagged app (Bank-8 RFC 6238 test secret)
+CG_Only_Domestic_Noise_Random_And_FP,0,38,35 UI java.util.Random alerts + 3 slicing FPs on preference keys

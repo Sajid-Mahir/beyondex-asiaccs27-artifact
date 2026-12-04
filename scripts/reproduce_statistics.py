@@ -76,18 +76,36 @@ def avg_ranks(xs):
         i = j + 1
     return ranks
 
+def student_t_two_sided(t, df):
+    """Evaluate the two-sided Student t tail for positive integer df."""
+    # Substituting t = sqrt(df) * cot(theta) turns the two tails into
+    # a single integral of sin(theta) ** (df - 1) over [0, theta_max].
+    theta_max = math.atan2(math.sqrt(df), abs(t))
+    panels = 16384  # Even panel count for composite Simpson quadrature.
+    step = theta_max / panels
+
+    def density(i):
+        return math.sin(i * step) ** (df - 1)
+
+    odd = math.fsum(density(i) for i in range(1, panels, 2))
+    even = math.fsum(density(i) for i in range(2, panels, 2))
+    integral = step * (density(0) + 4 * odd + 2 * even + density(panels)) / 3
+    normalizer = 2 * math.exp(math.lgamma((df + 1) / 2) - math.lgamma(df / 2)) / math.sqrt(math.pi)
+    return min(1.0, normalizer * integral)
+
 def spearman(x, y):
     rx, ry = avg_ranks(x), avg_ranks(y)
     mx, my = sum(rx) / len(rx), sum(ry) / len(ry)
     num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
     den = math.sqrt(sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry))
-    rho = num / den
-    n = len(x)
-    # Two-sided t-approx for n=131
-    t = rho * math.sqrt((n - 2) / max(1e-15, 1 - rho * rho))
-    # Normal tail approximation for large df=129 (accurate to 4th decimal)
-    p = math.erfc(abs(t) / math.sqrt(2.0))
-    return rho, p
+    if den == 0:
+        raise ValueError("Spearman correlation requires two nonconstant variables")
+    rho = max(-1.0, min(1.0, num / den))
+    if abs(rho) == 1.0:
+        return rho, 0.0
+    df = len(x) - 2
+    t = rho * math.sqrt(df / ((1 - rho) * (1 + rho)))
+    return rho, student_t_two_sided(t, df)
 
 def mann_whitney_u(x, y):
     comb = [(v, 0) for v in x] + [(v, 1) for v in y]
@@ -100,8 +118,11 @@ def mann_whitney_u(x, y):
     n = n1 + n2
     tie = sum(c ** 3 - c for c in cnts.values())
     var = (n1 * n2 / 12.0) * ((n + 1) - tie / (n * (n - 1)))
-    z = (u1 - n1 * n2 / 2.0) / math.sqrt(var)
-    p = math.erfc(abs(z) / math.sqrt(2.0))
+    if var == 0:  # All observations have the same rank.
+        return u1, 1.0
+    # For a two-sided test move half a unit toward the null mean.
+    distance = max(0.0, abs(u1 - n1 * n2 / 2.0) - 0.5)
+    p = math.erfc(distance / math.sqrt(2 * var))
     return u1, p
 
 def kruskal_wallis(groups):
@@ -166,7 +187,15 @@ def main():
     nat  = [r for r in rows if r["Framework"] == "Native (Java/Kotlin)"]
     xp   = [r for r in rows if r["Framework"] != "Native (Java/Kotlin)"]
 
+    findings = load_csv("domestic_91_adjudicated_pseudonymized.csv")
+    cipher_iv = collections.Counter(r["App_ID"] for r in findings if r["CWE"] in {"CWE-327", "CWE-329"})
+    finance = [cipher_iv[r["App_ID"]] for r in rows if r["Genre"] == "FINANCE"]
+    nonfinance = [cipher_iv[r["App_ID"]] for r in rows if r["Genre"] != "FINANCE"]
+
     print("=== TABLE 6 PART A: 12 PRE-SPECIFIED TESTS (HOLM-BONFERRONI) ===")
+    print(f"  Spearman: average ranks, two-sided Student t (df={len(rows) - 2}).")
+    print("  Mann-Whitney: two-sided asymptotic U, tie and continuity corrections.")
+    print(f"  H4c: domestic CWE-327 + CWE-329 candidates per app, including zeros (FINANCE n={len(finance)}, other n={len(nonfinance)}).")
     t_defs = [
         ("H1a", "Installs vs domestic", *spearman(installs, dom)),
         ("H1b", "Installs vs SDK", *spearman(installs, sdk)),
@@ -177,13 +206,13 @@ def main():
         ("H3b", "Domestic T1 vs T3", *mann_whitney_u([int(r["Domestic_Candidate_Alerts"]) for r in rows if r["Tier"] == "Tier 1"], [int(r["Domestic_Candidate_Alerts"]) for r in rows if r["Tier"] == "Tier 3"])),
         ("H4a", "Domestic Crit vs Other", *mann_whitney_u([int(r["Domestic_Candidate_Alerts"]) for r in crit], [int(r["Domestic_Candidate_Alerts"]) for r in oth])),
         ("H4b", "Cand inc 17/81 vs 1/50", *fisher_2sided(sum(int(r["Domestic_Candidate_Alerts"])>0 for r in crit), sum(int(r["Domestic_Candidate_Alerts"])==0 for r in crit), sum(int(r["Domestic_Candidate_Alerts"])>0 for r in oth), sum(int(r["Domestic_Candidate_Alerts"])==0 for r in oth))),
-        ("H4c", "Cipher/IV FINANCE vs Non", *mann_whitney_u([int(r["Has_Cipher_Or_IV_Domestic"]) for r in rows if r["Genre"]=="FINANCE"], [int(r["Has_Cipher_Or_IV_Domestic"]) for r in rows if r["Genre"]!="FINANCE"])),
+        ("H4c", "Cipher/IV count by genre", *mann_whitney_u(finance, nonfinance)),
         ("H5a", "Domestic Native vs XP", *mann_whitney_u([int(r["Domestic_Candidate_Alerts"]) for r in nat], [int(r["Domestic_Candidate_Alerts"]) for r in xp])),
         ("H5b", "DEX inc 18/66 vs 0/65", *fisher_2sided(sum(int(r["Domestic_Candidate_Alerts"])>0 for r in nat), sum(int(r["Domestic_Candidate_Alerts"])==0 for r in nat), 0, len(xp))),
     ]
     padj = holm([x[3] for x in t_defs])
     for (tid, lbl, stat, p), ph in zip(t_defs, padj):
-        print(f"  {tid:<4} | {lbl:<26} | stat={stat:8.4g} | raw_p={p:.4g} | p_Holm={ph:.4g}")
+        print(f"  {tid:<4} | {lbl:<26} | stat={stat:.10g} | raw_p={p:.10g} | p_Holm={ph:.10g}")
 
     print("\n=== TABLE 6 PART B: EXPLORATORY SENSITIVITY CHECKS (S1-S10, STRICT PRIMARY + INCLUSIVE) ===")
     crit_nat = [r for r in nat if r["Evaluated_Sector"] == "CRITICAL_INFRA"]

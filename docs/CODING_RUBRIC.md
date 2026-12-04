@@ -1,6 +1,6 @@
 # BeyonDex Manual Coding Rubric & Helper-Group Operational Protocol
 
-This document specifies the exact manual adjudication rules used to classify all **91 explicitly attributed domestic alerts** (`FIRST_PARTY`), the **150-alert stratified obfuscated/SDK sample** (`seed = 20261211`), and the **13 unambiguous + 2 context-dependent domestic helper groups (`D1`–`D15`)** reported in Tables 3, 4, 5, and 8.
+This document records the manual adjudication rules used for the **91 explicitly attributed domestic alerts** (`FIRST_PARTY`) and the **150-alert stratified obfuscated/SDK sample** (`seed = 20261211`). The original coding comprised **13 strict and 2 context-dependent domestic helper groups** (`D1`–`D15`). Section 2 documents the evidence available for D1 and D2.
 
 ---
 
@@ -12,7 +12,7 @@ Every inspected alert was examined using its ±25-line code window **plus** the 
    - **Context-Dependent Qualifier (`YES_PROTOCOL_ADJACENT` / `YES_INPUT_ENTROPY_DEPENDENT`):** Applied transparently when binary-only inspection cannot resolve live server/switch profiles or runtime input entropy:
      - **`D6` (`PinblockTool.java:50`, `Vendor-C`):** `DESede/ECB/PKCS5Padding` inside an acquiring-bank card module. Standard ISO 9564 Format 0/1 PIN blocks use single-block `DESede/ECB/NoPadding`, so `PKCS5Padding` is anomalous, yet static analysis cannot verify the live payment-switch/HSM key profile.
      - **`D7` (`<vendor-b>-dialer/data/i.java:88`, `Vendor-B`):** Unsalted single-pass `SHA-1(str)` truncated to 16 bytes for `SecretKeySpec`. Fails offline guessing resistance if `str` is a low-entropy secret/password, but preserves confidentiality if `str` is already high-entropy.
-     - *Sensitivity:* Excluding both context-dependent sites reduces the 40-site primary total to **38 unambiguous confirmed sites** and drops `Vendor-B` from `29` raw alerts to **`0` unambiguous misuses (`1` input-dependent)**.
+     - The inclusive total is 40 sites. Excluding D6 and D7 gives 38 sites under the original strict coding. Vendor-B has 29 candidate alerts, zero originally strict sites and one input-dependent site.
 2. **`PROTOCOL_OR_STANDARD_LEGACY`:** Legacy primitives mandated or historically embedded inside external standards/protocols:
    - EMV ISO/IEC 9797-1 Algorithm 3 Retail MAC (`DES/ECB/NoPadding` inside a manual CBC loop finished with 2-key 3DES) and EMV Book-2 SDAD `SHA-1`.
    - Apache HttpClient `NTLMEngineImpl` (`DES`/`RC4`/`MD5`).
@@ -24,13 +24,17 @@ Every inspected alert was examined using its ±25-line code window **plus** the 
 
 ## 2. Operational Definition of a Helper Group (Merge / Split Rules)
 
-We define a **helper group** (`D1`–`D15`) as a single independently maintained source class or verbatim-duplicated routine sharing the same cryptographic operation, JCA provider binding, and upstream remediation target:
+We group sites by independently maintained source class or by a duplicated routine with the same cryptographic operation, provider binding and upstream remediation target. For D1 we group the shared implementation across builds and record the embedded copy's explicit provider selection.
 
 - **Merge Rule:** Call-sites are merged into one helper group when they:
   1. Co-occur within the same helper class for one paired operation (e.g., `Cipher.getInstance` + `IvParameterSpec(new byte[8])` in `CardUtility.des3`, or `getString`/`storeString` encrypt/decrypt pairs inside `D3`), **or**
-  2. Represent verified bytecode/source copies of the same helper across R8-renamed classes or multiple independently published apps (e.g., `D1`, `D2`, `D3`, `D4`, `D8`, `D12`).
+  2. Represent copies of the same helper across R8-renamed classes or independently published apps. For D1, the evidence is a shared implementation with a provider-selection difference. For D2, the source-filename metadata and service interface support the cross-app attribution.
 - **Split Rule:** Call-sites are split into separate helper groups when they reside in **distinct source files, SDK submodules, or class contracts** that require independent code patches (e.g., `D1` `CardUtility.java` static utility vs. `D2` `<VendorA>PrepayCryptoService.java` interface-backed `"BC"` service; `D5` `EncryptorDecryptor.java` vs. `D6` `PinblockTool.java`; `D9` `AuthenticationRepositoryImpl` vs. `D10` `UtilsKt`).
-- **Provenance Evidence Qualification:** Table 4 distinguishes **verified cross-app code/metadata identity** (`D1`–`D4`, `D8`, `D12`, `W2`, `S1`–`S2`) from **single-app package-prefix provenance** (`D5`–`D7`, `D9`–`D11`, `D13`–`D15`).
+- **Provenance evidence.** Table 4 records cross-app code or metadata evidence for D1–D4, D8, D12, W2 and S1–S2. Attribution of D5–D7, D9–D11 and D13–D15 relies on single-app package-prefix evidence.
+
+**D1 reuse evidence.** Shared implementation across four apps. The embedded copy explicitly selects the provider.
+
+**D1/D2 caller context.** The six CWE-327 records use the following rationale. “The helper selects 3DES-CBC. The available trace does not identify the caller's data or the governing protocol.” The six CWE-329 records document the fixed zero IV. Setting both groups aside in a sensitivity analysis leaves 26 originally strict sites across 11 helper groups and the same 11 apps. Vendor-A has nine of these sites, Vendor-C two and Vendor-B zero.
 
 ---
 

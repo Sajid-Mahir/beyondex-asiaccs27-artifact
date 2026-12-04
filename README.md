@@ -10,13 +10,15 @@ This pseudonymized artifact package accompanies our ACM ASIA CCS 2027 submission
 
 We explicitly distinguish **aggregate regeneration** from **independent manual-verdict reassessment**:
 
-1. **Regenerate Every Aggregate Count, Table, and Statistical Test (`< 1 second`, Python 3 stdlib only):**
+1. **Recompute counts and statistical tests with the Python 3 standard library.**
    ```bash
    python3 scripts/verify_results.py
    python3 scripts/reproduce_statistics.py
    ```
-   - `verify_results.py` asserts every headline count and table total across **Tables 2, 3, 4, 5, 7, 8, and 10**, **Figure 2**, and all **122 labeled CryptoAPI-Bench test cases** from a single reconciled pseudonymized dataset.
+   - `verify_results.py` checks cohort and alert totals, domestic verdicts and helper-group counts, vendor counts, archive and runtime summaries, and the detection totals for **122 labeled CryptoAPI-Bench cases**.
    - `reproduce_statistics.py` reproduces all **12 pre-specified Holm–Bonferroni tests (`H1a`–`H5b`)**, all **10 exploratory framework-stratified and dual-clustered Fisher tests (`S1`–`S10`, including strict `11/46` vs. `0/20`, primary clustering, transitive publisher+SDK union clustering, exact conditional 95% OR CIs, and 10-test Holm sensitivity)**, and **Wilson 95% CIs** for the seeded 150-alert obfuscated/SDK audit (`seed = 20261211`).
+   - Table 6A uses average ranks and a two-sided Student t approximation (129 degrees of freedom) for the five Spearman tests. Mann–Whitney tests use the tie-corrected asymptotic distribution with continuity correction. H4c counts domestic CWE-327 and CWE-329 candidates per app, including zeros, for the 71 FINANCE apps and 60 other apps. Holm adjustment uses all 12 unrounded p-values.
+   - **Table 8A (CryptoGuard).** The released records support recomputation of domestic finding counts, helper-group counts, and cohort statistics. Table 8A reports the authors’ CryptoGuard agreement summary. The current public release does not include the class-level match records needed to reconstruct it independently.
 2. **Independently Reassess Manual Judgments & Pipeline Logic:**
    - `docs/CODING_RUBRIC.md`: Full four-category + context-dependent rubric, 3-part helper-group merge/split rules, and second-researcher consensus notes.
    - `docs/REDACTED_TRACES.md`: Redacted end-to-end code excerpts for the worked split (`D1` vs. `D2` + 4-app cross-role proof), worked merge (`D3`), context-dependent cases (`D6`, `D7`), WebView JS cases (`W1`, `W2`), `Bank-3` same-key IV verification (`D8`), and `Telco-3` runtime reconciliation.
@@ -33,10 +35,10 @@ We explicitly distinguish **aggregate regeneration** from **independent manual-v
 ├── README.md
 ├── data/
 │   ├── cohort_131_pseudonymized.csv              # 131 audited apps (Tables 2, 6, Fig. 2)
-│   ├── domestic_91_adjudicated_pseudonymized.csv # All 91 domestic alerts (13 unambiguous + 2 ctx-dep groups; Tables 3-5)
+│   ├── domestic_91_adjudicated_pseudonymized.csv # 91 domestic alerts (13 originally strict + 2 context-dependent groups)
 │   ├── dynamic_18_prelogin_pseudonymized.csv     # 18 Frida-instrumented apps (Table 7)
 │   ├── sample_150_adjudicated_pseudonymized.csv  # Seeded n=150 obfuscated/SDK audit (Table 8B)
-│   ├── cryptoguard_36_validation_pseudonymized.csv # CryptoGuard 66-APK cross-validation (Table 8A)
+│   ├── cryptoguard_36_validation_pseudonymized.csv # Aggregate CryptoGuard summary (36/66 APKs completed, Table 8A)
 │   ├── cryptoapi_bench_cases.csv                 # Official 122-case CryptoAPI-Bench evaluation (§6.1)
 │   └── sdk_593_families.csv                      # 593 SDK alerts by library family (Appendix C Table 10)
 ├── docs/
@@ -56,4 +58,4 @@ We explicitly distinguish **aggregate regeneration** from **independent manual-v
 
 ## 3. Scope of Restricted Binary Inputs
 
-To respect copyright and prevent exploitation of unpatched Bangladeshi financial and telecom applications during coordinated disclosure via BGD e-GOV CIRT, we withhold proprietary APK binaries, full JADX decompiled source trees, unmasked secret literals, and raw package/SHA-256 identifiers that would de-anonymize institutions on AndroZoo. Re-running binary-level stages (JADX decompilation, Semgrep/CryptoGuard execution, APK archive extraction, and Frida instrumentation) requires authenticated AndroZoo APK access, whereas all downstream attribution, adjudication verification, and statistical analyses reproduce directly from the released pseudonymized tables.
+To respect copyright and prevent exploitation of unpatched Bangladeshi financial and telecom applications during coordinated disclosure via BGD e-GOV CIRT, we withhold proprietary APK binaries, full JADX decompiled source trees, unmasked secret literals, and raw package/SHA-256 identifiers that would de-anonymize institutions on AndroZoo. Re-running binary-level stages (JADX decompilation, Semgrep/CryptoGuard execution, APK archive extraction, and Frida instrumentation) requires authenticated AndroZoo APK access. Section 1 describes which results reviewers can recompute from the released records.

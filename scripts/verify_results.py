@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Verify all aggregate counts and Tables 2, 3, 4, 5, 7, 8, and 10
-from the single reconciled pseudonymized Open Science dataset (stdlib Python 3 only).
+"""Verify released aggregate counts, primary/sensitivity outcomes, and ledger totals
+from the pseudonymized Open Science dataset (stdlib Python 3 only).
+Binary-level matching and security judgments are outside this verifier's scope.
 """
 import csv, pathlib, collections
 
@@ -60,7 +61,7 @@ def main():
     assert len(strict) == 38 and len({r["App_ID"] for r in strict}) == 11 and len({r["Helper_Group"] for r in strict}) == 13
     assert len(conf) == 40 and len({r["App_ID"] for r in conf}) == 12 and len({r["Helper_Group"] for r in conf}) == 15
     assert len(ctx_dep) == 2 and {r["Helper_Group"] for r in ctx_dep} == {"D6", "D7"}
-    print(f"  [PASS] 1,183 alerts (91 dom / 499 obf / 593 SDK) | Original coding=38 sites (13 grp, 11 apps) + 2 ctx-dep = 40 incl.")
+    print(f"  [PASS] 1,183 alerts (91 dom / 499 obf / 593 SDK) | Original coding=38 records (13 grp, 11 apps) + 2 ctx-dep = 40 incl.")
 
     print("=== 3. TABLE 4: VENDOR CONCENTRATION & HELPER GROUPS (CONSERVATIVE PRIMARY AND BROADER SENSITIVITY) ===")
     v_cand = collections.Counter(r["Vendor_ID"] for r in dom91)
@@ -72,15 +73,25 @@ def main():
     print(f"  [PASS] Vendor cand=32/29/8 | Original coding=21/0/2 (23/38, 4/11 apps) | Inclusive=21/1/3 (25/40, 5/12 apps)")
 
     # Sensitivity analysis: set D1 and D2 aside (caller data / payment protocol unresolved).
-    sens = [r for r in strict if r["Helper_Group"] not in ("D1", "D2")]
+    assert all(r["Included_In_Main_Analysis"] in {"true", "false"} for r in dom91)
+    sens = [r for r in dom91 if r["Included_In_Main_Analysis"] == "true"]
+    assert {r["finding_id"] for r in sens} == {r["finding_id"] for r in strict if r["Helper_Group"] not in {"D1", "D2"}}
+    assert all(r["Final_Verdict"] == "CONSERVATIVELY_RETAINED_MISUSE" for r in sens)
+    assert all(r["Final_Verdict"] == "UNRESOLVED_CALLER_PROTOCOL_CONTEXT" for r in dom91 if r["Helper_Group"] in {"D1", "D2"})
+    location = lambda r: (r["App_ID"], r["Redacted_File"], r["Line"])
+    assert len({location(r) for r in dom91}) == 89
+    assert len({location(r) for r in sens}) == 24
+    print("  [PASS] 91 finding records / 89 source locations; primary 26 records / 24 locations")
     v_sens = collections.Counter(r["Vendor_ID"] for r in sens)
+    retained_by_app = collections.Counter(r["App_ID"] for r in sens)
+    assert all(int(r["Conservative_Finding_Records"]) == retained_by_app[r["App_ID"]] for r in cohort)
     assert len(sens) == 26
     assert len({r["Helper_Group"] for r in sens}) == 11
     assert len({r["App_ID"] for r in sens}) == 11
     assert (v_sens["Vendor-A"], v_sens["Vendor-B"], v_sens["Vendor-C"], v_sens["In-House"]) == (9, 0, 2, 15)
-    print("  [PASS] Primary conservative outcome: 26 call-sites | 11 groups | same 11 apps | Vendor-A/B/C/host-app = 9/0/2/15")
+    print("  [PASS] Primary conservative outcome: 26 finding records | 11 groups | 11 apps | Vendor-A/B/C/host-app = 9/0/2/15")
 
-    # Maintainer-confidence thresholds on the 26 retained sites.
+    # Maintainer-confidence thresholds on the 26 retained records.
     level = lambda r: r["Maintainer_Confidence"].split(":")[0].strip()
     by_level = collections.defaultdict(list)
     for r in sens:
@@ -95,7 +106,7 @@ def main():
     assert (hm_v["Vendor-A"], hm_v["Vendor-B"], hm_v["Vendor-C"]) == (9, 0, 2)
     vc = [r for r in hi + med if r["Vendor_ID"] == "Vendor-C"]
     assert len({r["Helper_Group"] for r in vc}) == 1 and len({r["App_ID"] for r in vc}) == 1
-    print("  [PASS] Maintainer confidence (26 sites): high 6 (1 grp) | medium 7 (3 grp) | prefix-only 13 (7 grp, all host-app)")
+    print("  [PASS] Maintainer confidence (26 records): high 6 (1 grp) | medium 7 (3 grp) | prefix-only 13 (7 grp, all host-app)")
     print("         High: Vendor-A 6, B 0, C 0 | High+Medium: Vendor-A 9, B 0, C 2 (one helper, one app)")
 
     print("=== 4. FIGURE 2: NON-DEX ARCHIVE FORENSICS & JETPACK SNAPSHOT ===")
@@ -128,6 +139,12 @@ def main():
     assert sum(int(r["Runtime_Key_In_RAM"]) for r in dyn18) == 17
     print("  [PASS] 18 apps | 89/91 hook-observable | 9/91 hits | 3,266 calls | 194 auto CWEs (11/12/171) | 17 RAM keys")
 
+    assert collections.Counter(r["Dynamic_Status"] for r in dyn18) == {"EXECUTED_PRE_LOGIN": 11, "EARLY_EXIT": 4, "FRIDA_ATTACH_ERROR": 3}
+    attached = [r for r in dyn18 if r["Dynamic_Status"] != "FRIDA_ATTACH_ERROR"]
+    assert sum(int(r["Static_Domestic_Sites"]) for r in attached) == 78
+    assert sum(int(r["Hook_Observable_Sites"]) for r in attached) == 76
+    print("  [PASS] Runtime denominators: 91 overall, 78 attachment-only, 76 attached and hook-eligible")
+
     print("=== 6. SECTION 6.1 & TABLE 8: CRYPTOAPI-BENCH, CRYPTOGUARD & SAMPLE 150 ===")
     assert len(cab122) == 122
     tp = sum(1 for r in cab122 if r["expected_label"] == "VULNERABLE" and r["semgrep_detected"] == "True")
@@ -138,6 +155,39 @@ def main():
     assert len(samp150) == 150 and len({r["App_ID"] for r in samp150}) == 67
     assert sum(int(r["Alerts"]) for r in sdk593) == 593
     print(f"  [PASS] CryptoAPI-Bench 122 cases (TP=19, FN=79, FP=10 ABPS, TN=14) | Sample 150 (67 APKs) | Table 10 SDK=593")
+    ledger = load_csv("cryptoguard_match_ledger.csv")
+    indexed = {r["finding_id"]: r for r in dom91}
+    seen = set()
+    for entry in ledger:
+        ids = entry["Finding_IDs"].split("|")
+        assert not (seen & set(ids))
+        seen.update(ids)
+        count = int(entry["Finding_Multiplicity"])
+        assert count == len(ids)
+        for fid in ids:
+            row = indexed[fid]
+            assert (row["App_ID"], row["Helper_Group"], row["CWE"], row["Included_In_Main_Analysis"]) == (entry["App_ID"], entry["Helper_Group"], entry["CWE"], entry["Included_In_Main_Analysis"])
+            assert (row["Verdict_Tier"] == "STRICT_UNAMBIGUOUS_MISUSE") == (entry["Original_Strict"] == "true")
+        direct = list(filter(None, entry["CG_Direct_Record_IDs"].split("|")))
+        inner = list(filter(None, entry["CG_Inner_Class_Record_IDs"].split("|")))
+        assert len(set(direct + inner)) == len(direct + inner)
+        assert int(entry["Direct_Matched_Findings"]) == min(count, len(direct))
+        assert int(entry["Associated_Matched_Findings"]) == min(count, len(direct) + len(inner))
+    for subset, expected in [(ledger, (25, 14, 17)), ([r for r in ledger if r["Original_Strict"] == "true"], (24, 13, 16)), ([r for r in ledger if r["Included_In_Main_Analysis"] == "true"], (12, 7, 10))]:
+        actual = tuple(sum(int(r[col]) for r in subset) for col in ["Finding_Multiplicity", "Direct_Matched_Findings", "Associated_Matched_Findings"])
+        assert actual == expected
+        print(f"  [PASS] CG comparison: {actual[0]} finding records, {actual[1]} direct, {actual[2]} including inner-class association")
+    cg_metrics = {r["Metric"]: (int(r["Semgrep"]), int(r["CryptoGuard"])) for r in cg36}
+    assert cg_metrics["Confirmed_Domestic_Sites_In_CG_Completed"] == (25, 17)
+    assert cg_metrics["Original_Strict_Direct_Matches"] == (24, 13)
+    assert cg_metrics["Original_Strict_Associated_Matches"] == (24, 16)
+    assert cg_metrics["Conservative_Direct_Matches"] == (12, 7)
+    assert cg_metrics["Conservative_Associated_Matches"] == (12, 10)
+    expected_categories = {"brokencrypto": (4, 30), "brokenhash": (3, 24), "ecbcrypto": (1, 6), "predictablecryptographickey": (0, 7), "predictablepbepassword": (1, 8), "predictableseeds": (7, 14), "staticinitializationvector": (3, 8), "untrustedprng": (0, 1)}
+    for category, expected in expected_categories.items():
+        vulnerable = [r for r in cab122 if r["category"] == category and r["expected_label"] == "VULNERABLE"]
+        assert (sum(r["semgrep_detected"] == "True" for r in vulnerable), len(vulnerable)) == expected
+        print(f"  [PASS] Benchmark {category}: {expected[0]}/{expected[1]}")
     print("\nALL TABLE AND AGGREGATE ASSERTIONS PASSED!")
 
 if __name__ == "__main__":

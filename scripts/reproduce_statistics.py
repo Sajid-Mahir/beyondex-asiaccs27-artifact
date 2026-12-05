@@ -192,7 +192,7 @@ def main():
     finance = [cipher_iv[r["App_ID"]] for r in rows if r["Genre"] == "FINANCE"]
     nonfinance = [cipher_iv[r["App_ID"]] for r in rows if r["Genre"] != "FINANCE"]
 
-    print("=== TABLE 6 PART A: 12 PRE-SPECIFIED TESTS (HOLM-BONFERRONI) ===")
+    print("=== TABLE 6 PART A: 12 REPORTED TESTS (HOLM-BONFERRONI) ===")
     print(f"  Spearman: average ranks, two-sided Student t (df={len(rows) - 2}).")
     print("  Mann-Whitney: two-sided asymptotic U, tie and continuity corrections.")
     print(f"  H4c: domestic CWE-327 + CWE-329 candidates per app, including zeros (FINANCE n={len(finance)}, other n={len(nonfinance)}).")
@@ -221,20 +221,20 @@ def main():
         _q = _st.quantiles(_v, n=4)
         print(f"    {_t}: n={len(_v)} mean={_st.mean(_v):.2f} SD={_st.stdev(_v):.2f} median={_st.median(_v):g} IQR=[{_q[0]:g}, {_q[2]:g}]")
 
-    print("\n=== TABLE 6 PART B: EXPLORATORY SENSITIVITY CHECKS (S1-S10, STRICT PRIMARY + INCLUSIVE) ===")
+    print("\n=== TABLE 6 PART B: EXPLORATORY SENSITIVITY CHECKS (S1-S10, CONSERVATIVE PRIMARY + INCLUSIVE) ===")
     crit_nat = [r for r in nat if r["Evaluated_Sector"] == "CRITICAL_INFRA"]
     oth_nat  = [r for r in nat if r["Evaluated_Sector"] != "CRITICAL_INFRA"]
     s_defs = [
         ("S1",  "Native share 46/81 vs 20/50",    (len(crit_nat), len(crit)-len(crit_nat), len(oth_nat), len(oth)-len(oth_nat))),
-        ("S2",  "All-131 Strict 11/81 vs 0/50",   (sum(int(r["Strict_Unambiguous_Sites"])>0 for r in crit), sum(int(r["Strict_Unambiguous_Sites"])==0 for r in crit), 0, len(oth))),
+        ("S2",  "All-131 Conservative 11/81 vs 0/50",   (sum(int(r["Conservative_Finding_Records"])>0 for r in crit), sum(int(r["Conservative_Finding_Records"])==0 for r in crit), 0, len(oth))),
         ("S3",  "Native Cand 17/46 vs 1/20",      (sum(int(r["Domestic_Candidate_Alerts"])>0 for r in crit_nat), sum(int(r["Domestic_Candidate_Alerts"])==0 for r in crit_nat), sum(int(r["Domestic_Candidate_Alerts"])>0 for r in oth_nat), sum(int(r["Domestic_Candidate_Alerts"])==0 for r in oth_nat))),
-        ("S4",  "Native Strict 11/46 vs 0/20",    (sum(int(r["Strict_Unambiguous_Sites"])>0 for r in crit_nat), sum(int(r["Strict_Unambiguous_Sites"])==0 for r in crit_nat), 0, len(oth_nat))),
+        ("S4",  "Native Conservative 11/46 vs 0/20",    (sum(int(r["Conservative_Finding_Records"])>0 for r in crit_nat), sum(int(r["Conservative_Finding_Records"])==0 for r in crit_nat), 0, len(oth_nat))),
         ("S5",  "Native Incl. 12/46 vs 0/20",     (sum(int(r["Inclusive_Confirmed_Sites"])>0 for r in crit_nat), sum(int(r["Inclusive_Confirmed_Sites"])==0 for r in crit_nat), 0, len(oth_nat))),
         ("S6",  "Prim Clust Cand 12/52 vs 1/28",  cluster_table(rows, "Primary_Cluster_ID", "Domestic_Candidate_Alerts")),
-        ("S7",  "Prim Clust Strict (All 80)",     cluster_table(rows, "Primary_Cluster_ID", "Strict_Unambiguous_Sites")),
-        ("S8",  "Prim Clust Strict (Nat 40)",     cluster_table(nat,  "Primary_Cluster_ID", "Strict_Unambiguous_Sites")),
-        ("S9",  "Trans Clust Strict (All 79)",    cluster_table(rows, "Transitive_Cluster_ID", "Strict_Unambiguous_Sites")),
-        ("S10", "Trans Clust Strict (Nat 39)",    cluster_table(nat,  "Transitive_Cluster_ID", "Strict_Unambiguous_Sites")),
+        ("S7",  "Prim Clust Conservative (All 80)",     cluster_table(rows, "Primary_Cluster_ID", "Conservative_Finding_Records")),
+        ("S8",  "Prim Clust Conservative (Nat 40)",     cluster_table(nat,  "Primary_Cluster_ID", "Conservative_Finding_Records")),
+        ("S9",  "Trans Clust Conservative (All 79)",    cluster_table(rows, "Transitive_Cluster_ID", "Conservative_Finding_Records")),
+        ("S10", "Trans Clust Conservative (Nat 39)",    cluster_table(nat,  "Transitive_Cluster_ID", "Conservative_Finding_Records")),
     ]
     raw_ps = []
     for sid, lbl, (a, b, c, d) in s_defs:
@@ -243,7 +243,7 @@ def main():
         raw_ps.append(p_v)
         print(f"  {sid:<4} | {lbl:<30} | {a}/{a+b} vs {c}/{c+d} | OR={or_v:6.2f} [{lo:.2f}, {hi:.2f}] | p={p_v:.4f}")
     h10 = holm(raw_ps)
-    print(f"  10-test Holm sensitivity: S4(Nat Strict)={h10[3]:.4f}, S8(Prim Nat Strict)={h10[7]:.4f}, S10(Trans Nat Strict)={h10[9]:.4f}")
+    print(f"  10-test Holm sensitivity: S4(Nat Conservative)={h10[3]:.4f}, S8(Prim Nat Conservative)={h10[7]:.4f}, S10(Trans Nat Conservative)={h10[9]:.4f}")
     # Also show Inclusive cluster reference (10/29 vs 0/11 and Transitive 9/28 vs 0/11)
     for lbl, sub, col in [("Prim Nat Incl (10/29 vs 0/11)", nat, "Primary_Cluster_ID"), ("Trans Nat Incl (9/28 vs 0/11)", nat, "Transitive_Cluster_ID")]:
         a,b,c,d = cluster_table(sub, col, "Inclusive_Confirmed_Sites")
@@ -251,6 +251,7 @@ def main():
         lo, hi = exact_or_ci(a,b,c,d)
         print(f"  [Incl Ref] {lbl:<30} | {a}/{a+b} vs {c}/{c+d} | OR={or_v:6.2f} [{lo:.2f}, {hi:.2f}] | p={p_v:.4f}")
 
+    print("Unweighted Wilson intervals describe sample proportions; they are not design-adjusted population intervals.")
     print("\n=== TABLE 8 PART B: WILSON 95% CIs (SEEDED SAMPLE n=150) ===")
     s150 = load_csv("sample_150_adjudicated_pseudonymized.csv")
     for strat, col, val in [

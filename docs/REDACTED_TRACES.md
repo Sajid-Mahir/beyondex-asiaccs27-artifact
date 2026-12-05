@@ -83,21 +83,21 @@ public static void storeString(String key, String plain, byte[] rawKey) {
 
 ## 4. Beyond-DEX WebView JavaScript Traces (`W1` and `W2`)
 
-### `W1` (`Bank-13`, `assets/public/main.a2fbf513c7f23758.js`, 0 Domestic DEX Alerts)
+### `W1` (`Bank-13`, `assets/public/[W1-BUNDLE].js`, 0 Domestic DEX Alerts)
 ```js
-this.password = "1B@n...[REDACTED len=16]...tK$"; // hardcoded 16-char string literal
-this.salt = "3FF2...[REDACTED len=64]...A55";     // hardcoded 64-char hex salt
-this.iv = "12345678901234567890123456789012";     // static sequential hex IV
+this.password = "[W1-PASSWORD: 16 characters]"; // hardcoded 16-char string literal
+this.salt = "[W1-SALT: 64 hex characters]";     // hardcoded 64-char hex salt
+this.iv = "[W1-IV: 32 hex characters]";     // static sequential hex IV
 this.key = r.PBKDF2(this.password, r.enc.Hex.parse(this.salt), {keySize: 4, iterations: 10});
 getEncryptVal(B) {
   let A = r.AES.encrypt(B, this.key, {iv: r.enc.Hex.parse(this.iv)}).ciphertext.toString(r.enc.Base64); ...
 }
 ```
 
-### `W2` (`NBFI-1` `main.6451be0caf60f310b132.js` & `NBFI-1-Biz` `main.0e9a356523ac84efa5c1.js`, 0 Domestic DEX Alerts)
+### `W2` (`NBFI-1` `[W2-BUNDLE-A].js` & `NBFI-1-Biz` `[W2-BUNDLE-B].js`, 0 Domestic DEX Alerts)
 ```js
 // 1. Verified Initializer in BOTH SHA-256-matched bundles (identical 36-char UUID-format string literal):
-{ ..., encryption: !0, secretKey: "c9a8...[REDACTED len=36]...9a1", getAppVersion: "get-app-version/2.0.0/...", ... }
+{ ..., encryption: !0, secretKey: "[W2-SECRET: 36 characters]", getAppVersion: "[VERSION-ENDPOINT]", ... }
 
 // 2. Shared Angular/Ionic HTTP interceptor across both apps reading typeof a.a.secretKey === "string":
 if (t === a.a.baseUrl + a.a.loginNew) {
@@ -122,5 +122,7 @@ if (t === a.a.baseUrl + a.a.loginNew) {
 
 ## 5. Pre-Login Frida Verification (`Bank-3` Same-Key Check & `Telco-3` Reconciliation)
 
-- **`Bank-3` (`D8`):** Automated Frida hook tracks `seenIVs[hexIV]` key-agnostically and fired `CWE-329` on repeated IV `32333435363738393a333b3c3d3e3f40` across `<Bank3>_Main.A:70`, `<Bank3>_Main.B:68`, and `A.e.m:64`. Manual cross-check against static `D8` (`<Bank3>_ActivationApp:304`, `<Bank3>_ActivationAppByPin:105`, plus ~280 R8 copies) confirms the exact same hardcoded 16-byte AES key `{126, 123, /* redacted 12B */, 47, 84}` paired with that identical 16-byte IV.
+- **`Bank-3` (`D8`):** Automated Frida hook tracks `seenIVs[hexIV]` key-agnostically and fired `CWE-329` on repeated IV `[D8-IV: 16 bytes]` across `<Bank3>_Main.A:70`, `<Bank3>_Main.B:68`, and `A.e.m:64`. Manual cross-check against static `D8` (`<Bank3>_ActivationApp:304`, `<Bank3>_ActivationAppByPin:105`, also found in 19 of 20 sampled R8 records) confirms the exact same hardcoded 16-byte AES key `{ /* D8-KEY: 16 redacted bytes */ }` paired with that identical 16-byte IV.
 - **`Telco-3`:** `EncryptionUtils.encryptAES` ran once pre-login with non-zero ASCII IV `0x3132...6566` (`"1234...cdef"`) and `AES/CTR/NoPadding`. Because automated `CWE-329` triggers only on all-zero IVs or IVs repeated >= 2 times, Table 7 records `0*` automated `CWE-329` alerts, while the informational hook stream recorded `RAM_KEY_INVENTORY` (`:30`), `IV_OBSERVED` (`:31`), and `SAFE_CIPHER` (`:33`).
+
+Redaction placeholders preserve reported lengths and equality relationships, but are not executable values. Opaque bundle aliases replace content-derived filenames.

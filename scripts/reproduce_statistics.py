@@ -214,6 +214,13 @@ def main():
     for (tid, lbl, stat, p), ph in zip(t_defs, padj):
         print(f"  {tid:<4} | {lbl:<26} | stat={stat:.10g} | raw_p={p:.10g} | p_Holm={ph:.10g}")
 
+    print("  H3 descriptive: SDK-attributed alerts per app (sample SD; IQR = statistics.quantiles default)")
+    import statistics as _st
+    for _t in ("Tier 1", "Tier 2", "Tier 3"):
+        _v = [int(r["SDK_Alerts"]) for r in rows if r["Tier"] == _t]
+        _q = _st.quantiles(_v, n=4)
+        print(f"    {_t}: n={len(_v)} mean={_st.mean(_v):.2f} SD={_st.stdev(_v):.2f} median={_st.median(_v):g} IQR=[{_q[0]:g}, {_q[2]:g}]")
+
     print("\n=== TABLE 6 PART B: EXPLORATORY SENSITIVITY CHECKS (S1-S10, STRICT PRIMARY + INCLUSIVE) ===")
     crit_nat = [r for r in nat if r["Evaluated_Sector"] == "CRITICAL_INFRA"]
     oth_nat  = [r for r in nat if r["Evaluated_Sector"] != "CRITICAL_INFRA"]

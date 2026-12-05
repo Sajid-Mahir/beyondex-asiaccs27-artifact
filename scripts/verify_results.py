@@ -71,6 +71,33 @@ def main():
     assert (v_inc["Vendor-A"], v_inc["Vendor-B"], v_inc["Vendor-C"], v_inc["In-House"]) == (21, 1, 3, 15)
     print(f"  [PASS] Vendor cand=32/29/8 | Strict=21/0/2 (23/38, 4/11 apps) | Inclusive=21/1/3 (25/40, 5/12 apps)")
 
+    # Sensitivity analysis: set D1 and D2 aside (caller data / payment protocol unresolved).
+    sens = [r for r in strict if r["Helper_Group"] not in ("D1", "D2")]
+    v_sens = collections.Counter(r["Vendor_ID"] for r in sens)
+    assert len(sens) == 26
+    assert len({r["Helper_Group"] for r in sens}) == 11
+    assert len({r["App_ID"] for r in sens}) == 11
+    assert (v_sens["Vendor-A"], v_sens["Vendor-B"], v_sens["Vendor-C"], v_sens["In-House"]) == (9, 0, 2, 15)
+    print("  [PASS] D1/D2 set aside: 26 sites | 11 groups | same 11 apps | Vendor-A/B/C/host-app = 9/0/2/15")
+
+    # Maintainer-confidence thresholds on the 26 retained sites.
+    level = lambda r: r["Maintainer_Confidence"].split(":")[0].strip()
+    by_level = collections.defaultdict(list)
+    for r in sens:
+        by_level[level(r)].append(r)
+    hi, med, pfx = by_level["HIGH"], by_level["MEDIUM"], by_level["PKG_PREFIX_ONLY"]
+    assert (len(hi), len(med), len(pfx)) == (6, 7, 13)
+    assert (len({r["Helper_Group"] for r in hi}), len({r["Helper_Group"] for r in med}), len({r["Helper_Group"] for r in pfx})) == (1, 3, 7)
+    assert all(r["Vendor_ID"] == "In-House" for r in pfx)
+    hi_v = collections.Counter(r["Vendor_ID"] for r in hi)
+    hm_v = collections.Counter(r["Vendor_ID"] for r in hi + med)
+    assert (hi_v["Vendor-A"], hi_v["Vendor-B"], hi_v["Vendor-C"]) == (6, 0, 0)
+    assert (hm_v["Vendor-A"], hm_v["Vendor-B"], hm_v["Vendor-C"]) == (9, 0, 2)
+    vc = [r for r in hi + med if r["Vendor_ID"] == "Vendor-C"]
+    assert len({r["Helper_Group"] for r in vc}) == 1 and len({r["App_ID"] for r in vc}) == 1
+    print("  [PASS] Maintainer confidence (26 sites): high 6 (1 grp) | medium 7 (3 grp) | prefix-only 13 (7 grp, all host-app)")
+    print("         High: Vendor-A 6, B 0, C 0 | High+Medium: Vendor-A 9, B 0, C 2 (one helper, one app)")
+
     print("=== 4. FIGURE 2: NON-DEX ARCHIVE FORENSICS & JETPACK SNAPSHOT ===")
     flutter = [r for r in cohort if r["Framework"] == "Flutter (Dart)"]
     webview = [r for r in cohort if r["Framework"] == "Hybrid WebView"]

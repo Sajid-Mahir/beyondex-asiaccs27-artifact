@@ -4,6 +4,8 @@
 
 This pseudonymized artifact package accompanies our ACM ASIA CCS 2027 submission under the Open Science Policy. All domestic institutions, applications, B2B white-label vendors, regional SDKs, package identifiers, and live secret bytes are pseudonymized prior to coordinated disclosure (Appendix A).
 
+The primary domestic outcome is 26 conservatively retained misuse call-sites grouped into 11 helpers across 11 apps. This excludes D1 and D2 because their caller data and governing payment protocols remain unresolved. Including D1 and D2 gives 38 sites in 13 groups across 11 apps under the original strict coding. Additionally including the context-dependent D6 and D7 gives 40 sites in 15 groups across 12 apps. The CSV preserves the original coding; the verifier derives the conservative result by excluding D1 and D2 from `STRICT_UNAMBIGUOUS_MISUSE`.
+
 ---
 
 ## 1. Two Distinct Verification Capabilities
@@ -15,7 +17,7 @@ We explicitly distinguish **aggregate regeneration** from **independent manual-v
    python3 scripts/verify_results.py
    python3 scripts/reproduce_statistics.py
    ```
-   - `verify_results.py` checks cohort and alert totals, domestic verdicts and helper-group counts (including the 26-site / 11-group / 11-app D1/D2 sensitivity check and maintainer-confidence thresholds), vendor counts, archive and runtime summaries, and the detection totals for **122 labeled CryptoAPI-Bench cases**.
+   - `verify_results.py` checks cohort and alert totals, domestic verdicts and helper-group counts (including the 26-site / 11-group / 11-app primary conservative result excluding D1/D2 and maintainer-confidence thresholds), vendor counts, archive and runtime summaries, and the detection totals for **122 labeled CryptoAPI-Bench cases**.
    - `reproduce_statistics.py` reproduces all **12 pre-specified Holm–Bonferroni tests (`H1a`–`H5b`)**, all **10 exploratory framework-stratified and dual-clustered Fisher tests (`S1`–`S10`, including strict `11/46` vs. `0/20`, primary clustering, transitive publisher+SDK union clustering, exact conditional 95% OR CIs, and 10-test Holm sensitivity)**, and **Wilson 95% CIs** for the seeded 150-alert obfuscated/SDK audit (`seed = 20261211`).
    - Table 6A uses average ranks and a two-sided Student t approximation (129 degrees of freedom) for the five Spearman tests. Mann–Whitney tests use the tie-corrected asymptotic distribution with continuity correction. H4c counts domestic CWE-327 and CWE-329 candidates per app, including zeros, for the 71 FINANCE apps and 60 other apps. Holm adjustment uses all 12 unrounded p-values.
    - **Table 8A (CryptoGuard).** The released records support recomputation of domestic finding counts, helper-group counts, and cohort statistics. Table 8A reports the authors’ CryptoGuard agreement summary. The current public release does not include the class-level match records needed to reconstruct it independently.

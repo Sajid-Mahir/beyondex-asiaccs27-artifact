@@ -60,16 +60,16 @@ def main():
     assert len(strict) == 38 and len({r["App_ID"] for r in strict}) == 11 and len({r["Helper_Group"] for r in strict}) == 13
     assert len(conf) == 40 and len({r["App_ID"] for r in conf}) == 12 and len({r["Helper_Group"] for r in conf}) == 15
     assert len(ctx_dep) == 2 and {r["Helper_Group"] for r in ctx_dep} == {"D6", "D7"}
-    print(f"  [PASS] 1,183 alerts (91 dom / 499 obf / 593 SDK) | Strict=38 sites (13 grp, 11 apps) + 2 ctx-dep = 40 incl.")
+    print(f"  [PASS] 1,183 alerts (91 dom / 499 obf / 593 SDK) | Original coding=38 sites (13 grp, 11 apps) + 2 ctx-dep = 40 incl.")
 
-    print("=== 3. TABLE 4: VENDOR CONCENTRATION & HELPER GROUPS (STRICT VS. INCLUSIVE) ===")
+    print("=== 3. TABLE 4: VENDOR CONCENTRATION & HELPER GROUPS (CONSERVATIVE PRIMARY AND BROADER SENSITIVITY) ===")
     v_cand = collections.Counter(r["Vendor_ID"] for r in dom91)
     v_str  = collections.Counter(r["Vendor_ID"] for r in strict)
     v_inc  = collections.Counter(r["Vendor_ID"] for r in conf)
     assert (v_cand["Vendor-A"], v_cand["Vendor-B"], v_cand["Vendor-C"]) == (32, 29, 8)
     assert (v_str["Vendor-A"], v_str["Vendor-B"], v_str["Vendor-C"], v_str["In-House"]) == (21, 0, 2, 15)
     assert (v_inc["Vendor-A"], v_inc["Vendor-B"], v_inc["Vendor-C"], v_inc["In-House"]) == (21, 1, 3, 15)
-    print(f"  [PASS] Vendor cand=32/29/8 | Strict=21/0/2 (23/38, 4/11 apps) | Inclusive=21/1/3 (25/40, 5/12 apps)")
+    print(f"  [PASS] Vendor cand=32/29/8 | Original coding=21/0/2 (23/38, 4/11 apps) | Inclusive=21/1/3 (25/40, 5/12 apps)")
 
     # Sensitivity analysis: set D1 and D2 aside (caller data / payment protocol unresolved).
     sens = [r for r in strict if r["Helper_Group"] not in ("D1", "D2")]
@@ -78,7 +78,7 @@ def main():
     assert len({r["Helper_Group"] for r in sens}) == 11
     assert len({r["App_ID"] for r in sens}) == 11
     assert (v_sens["Vendor-A"], v_sens["Vendor-B"], v_sens["Vendor-C"], v_sens["In-House"]) == (9, 0, 2, 15)
-    print("  [PASS] D1/D2 set aside: 26 sites | 11 groups | same 11 apps | Vendor-A/B/C/host-app = 9/0/2/15")
+    print("  [PASS] Primary conservative outcome: 26 call-sites | 11 groups | same 11 apps | Vendor-A/B/C/host-app = 9/0/2/15")
 
     # Maintainer-confidence thresholds on the 26 retained sites.
     level = lambda r: r["Maintainer_Confidence"].split(":")[0].strip()

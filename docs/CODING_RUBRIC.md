@@ -34,7 +34,7 @@ We group sites by independently maintained source class or by a duplicated routi
 
 **D1 reuse evidence.** Shared implementation across four apps. The embedded copy explicitly selects the provider.
 
-**D1/D2 caller context.** The six CWE-327 records use the following rationale. “The helper selects 3DES-CBC. The available trace does not identify the caller's data or the governing protocol.” The six CWE-329 records document the fixed zero IV. Setting both groups aside in a sensitivity analysis leaves 26 originally strict sites across 11 helper groups and the same 11 apps. Vendor-A has nine of these sites, Vendor-C two and Vendor-B zero.
+**D1/D2 caller context.** The six CWE-327 records use the following rationale. “The helper selects 3DES-CBC. The available trace does not identify the caller's data or the governing protocol.” The six CWE-329 records document the fixed zero IV. The primary conservative outcome excludes both groups and retains 26 misuse call-sites in 11 helper groups across 11 apps. Vendor-A contributes nine sites, Vendor-C two, Vendor-B zero, and host-app namespaces 15. The original strict and inclusive totals of 38 and 40 are retained as sensitivity results.
 
 ---
 
@@ -43,4 +43,4 @@ We group sites by independently maintained source class or by a duplicated routi
 The first author adjudicated all 91 domestic alerts and proposed the 15 helper-group boundaries. A second researcher independently reviewed all **15 helper-group boundaries**, all **69 B2B-vendor alerts**, and all **19 protocol-legacy plus borderline verdicts**. Consensus discussion resulted in three concrete refinements:
 1. Conservatively keeping `Bank-6`'s `CipherUtility` (`D14`) attributed to `Bank-6` by package namespace rather than merging it into `Vendor-A`'s `D4` (despite importing `Vendor-A`'s `CardUtility`).
 2. Separating RFC 3261 SIP Digest calls from storage misuse while explicitly citing RFC 8760's SHA-256 update.
-3. Explicitly marking `D6` (acquiring-bank PIN block) and `D7` (unsalted SHA-1 key truncation) as **context-dependent** in Table 4 and reporting sensitivity totals (`38` unambiguous / `2` context-dependent).
+3. Explicitly marking `D6` (acquiring-bank PIN block) and `D7` (unsalted SHA-1 key truncation) as **context-dependent** in Table 4 and reporting sensitivity totals (`38` under the original strict coding / `2` additional context-dependent sites; the primary conservative outcome excludes D1 and D2 and retains `26` call-sites).
